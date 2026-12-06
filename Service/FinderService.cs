@@ -175,12 +175,12 @@ public sealed class FinderService : IDisposable
             return;
         }
 
-        if (friendConfig.Enabled && ContainsId(friendDict, obj))
+        if (friendConfig.Enabled && ContainsId(ServiceManager.NaviMapManager.PeopleSnapshot(FriendKey, friendDict), obj))
         {
             alreadyInFriendBag = true;
         }
 
-        if (fcConfig.Enabled && ContainsId(fcDict, obj))
+        if (fcConfig.Enabled && ContainsId(ServiceManager.NaviMapManager.PeopleSnapshot(FcMembersKey, fcDict), obj))
         {
             alreadyInFcBag = true;
         }
@@ -250,16 +250,16 @@ public sealed class FinderService : IDisposable
         }
     }
 
-    // 這一格的物件是不是已經在清單裡。每幀都會問，所以不用 LINQ（lambda 捕獲 obj ＝ 每幀一個閉包加兩個委派）。
-    private static bool ContainsId(ConcurrentDictionary<int, PersonDetails> dict, IGameObject obj)
+    // 這一格的物件是不是已經在清單裡。每幀都會問，所以走快照陣列、不用 LINQ（不配置列舉器與閉包）。
+    private static bool ContainsId(KeyValuePair<int, PersonDetails>[] people, IGameObject obj)
     {
-        if (dict.IsEmpty)
+        if (people.Length == 0)
         {
             return false;
         }
 
         var id = obj.GameObjectId;
-        foreach (var entry in dict)
+        foreach (var entry in people)
         {
             if (entry.Value.Id == id)
             {

@@ -157,13 +157,13 @@ internal static class MarkerUtility
                 CirclePriorities = priorities;
             }
 
-            // 沒有人的來源不必列舉（ConcurrentDictionary 每次列舉都配置一個列舉器）。
             if (dict.Value.IsEmpty)
             {
                 continue;
             }
 
-            foreach (var person in dict.Value)
+            // 走快照陣列：每幀列舉 ConcurrentDictionary 會配置列舉器；中途 RemoveFromBag 只換掉快照，不影響這一輪。
+            foreach (var person in ServiceManager.NaviMapManager.PeopleSnapshot(dict.Key, dict.Value))
             {
                 if (person.CalculateCirclePosition() is { } marker)
                 {

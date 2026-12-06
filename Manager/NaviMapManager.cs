@@ -27,6 +27,15 @@ public unsafe class NaviMapManager : IDisposable
     /// <summary>逐來源走訪用：內容與順序等同直接列舉 <see cref="PersonDict"/>，但不必每幀配置列舉器。只在 framework 執行緒用。</summary>
     public KeyValuePair<string, ConcurrentDictionary<int, PersonDetails>>[] Sources => _sources ??= PersonDict.ToArray();
 
+    // 每個來源的人員快照：每幀走訪用，免得每幀對 ConcurrentDictionary 配置列舉器。
+    // 不變式：人員清單的每一個增刪（都在本類別）之後都呼叫 PeopleChanged，快照才不會舊。
+    private readonly ConcurrentDictionary<string, KeyValuePair<int, PersonDetails>[]> _peopleSnapshots = new();
+
+    public KeyValuePair<int, PersonDetails>[] PeopleSnapshot(string sourceName, ConcurrentDictionary<int, PersonDetails> dict)
+        => _peopleSnapshots.GetOrAdd(sourceName, static (_, d) => d.ToArray(), dict);
+
+    private void PeopleChanged(string sourceName) => _peopleSnapshots.TryRemove(sourceName, out _);
+
     public int X;
 
     public int Y;
@@ -76,6 +85,7 @@ public unsafe class NaviMapManager : IDisposable
             PersonDict.AddOrUpdate(sourceName, new ConcurrentDictionary<int, PersonDetails>(),
                 (_, _) => new ConcurrentDictionary<int, PersonDetails>());
             _sources = null;
+            PeopleChanged(sourceName);
         }
         else
         {
@@ -87,6 +97,7 @@ public unsafe class NaviMapManager : IDisposable
             PersonDict.AddOrUpdate(sourceName, new ConcurrentDictionary<int, PersonDetails>(),
                 (_, _) => new ConcurrentDictionary<int, PersonDetails>());
             _sources = null;
+            PeopleChanged(sourceName);
 
         }
 
@@ -101,6 +112,7 @@ public unsafe class NaviMapManager : IDisposable
             PersonDict.AddOrUpdate(sourceName, new ConcurrentDictionary<int, PersonDetails>(),
                 (_, _) => new ConcurrentDictionary<int, PersonDetails>());
             _sources = null;
+            PeopleChanged(sourceName);
 
         }
         else
@@ -129,6 +141,7 @@ public unsafe class NaviMapManager : IDisposable
             PersonDict.AddOrUpdate(sourceName, new ConcurrentDictionary<int, PersonDetails>(),
                 (_, _) => new ConcurrentDictionary<int, PersonDetails>());
             _sources = null;
+            PeopleChanged(sourceName);
         }
         return true;
     }
@@ -337,6 +350,7 @@ public unsafe class NaviMapManager : IDisposable
             return false;
         }
         dict.Clear();
+        PeopleChanged(sourceName);
         return true;
     }
     public bool OverwriteWholeBag(string sourceName, List<PersonDetails> list)
@@ -365,6 +379,7 @@ public unsafe class NaviMapManager : IDisposable
                 success = false;
             }
         }
+        PeopleChanged(sourceName);
         return success;
     }
 
@@ -382,7 +397,12 @@ public unsafe class NaviMapManager : IDisposable
         {
             return false;
         }
-        return dict.TryAdd((int)personIndex, details);
+        if (!dict.TryAdd((int)personIndex, details))
+        {
+            return false;
+        }
+        PeopleChanged(details.SourceName);
+        return true;
     }
 
     /// <summary>
@@ -400,14 +420,14 @@ public unsafe class NaviMapManager : IDisposable
             return false;
         }
 
-        foreach (var entry in dict)
+        foreach (var entry in PeopleSnapshot(sourceName, dict))
         {
             if (entry.Value.Id != id)
             {
                 continue;
             }
 
-            return dict.TryRemove(entry);
+            return TryRemovePerson(sourceName, dict, entry);
         }
 
         return false;
@@ -421,17 +441,27 @@ public unsafe class NaviMapManager : IDisposable
             return false;
         }
 
-        foreach (var entry in dict)
+        foreach (var entry in PeopleSnapshot(sourceName, dict))
         {
             if (entry.Value.Name != name)
             {
                 continue;
             }
 
-            return dict.TryRemove(entry);
+            return TryRemovePerson(sourceName, dict, entry);
         }
 
         return false;
+    }
+
+    private bool TryRemovePerson(string sourceName, ConcurrentDictionary<int, PersonDetails> dict, KeyValuePair<int, PersonDetails> entry)
+    {
+        var removed = dict.TryRemove(entry);
+        if (removed)
+        {
+            PeopleChanged(sourceName);
+        }
+        return removed;
     }
 
     /// <summary>
@@ -448,6 +478,7 @@ public unsafe class NaviMapManager : IDisposable
         // 🔑 鍵本身也要拿掉,否則留下一個「有人清單、沒有來源設定」的孤兒鍵。
         PersonDict.TryRemove(sourceName, out _);
         _sources = null;
+        PeopleChanged(sourceName);
 
         return successPerson && successSource;
     }
@@ -456,6 +487,7 @@ public unsafe class NaviMapManager : IDisposable
     {
         PersonDict.Clear();
         _sources = null;
+        _peopleSnapshots.Clear();
         SourceDataDict.Clear();
     }
 
