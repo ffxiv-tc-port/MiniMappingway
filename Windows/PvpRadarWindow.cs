@@ -12,7 +12,7 @@ using System.Numerics;
 namespace MiniMappingway.Windows;
 
 /// <summary>
-/// 全螢幕玩家雷達:把可接收到的周圍玩家以世界座標投影成螢幕標點(敵紅友藍),
+/// 全螢幕玩家雷達:把可接收到的周圍玩家以世界座標投影成螢幕標點(敵紅友藍、判不出敵我畫灰),
 /// 主要用於紛爭前線等 PvP 區域(小地圖版本在 PvP 中被遊戲隱藏且本外掛原本直接停畫)。
 /// 功能形狀對齊 DailyRoutines 的 FrontlinePlayerRadar:點半徑/僅顯示點/隱藏友方/PvP 外仍顯示。
 /// 另可疊一層「把我選定為目標」的連線(預設關)。
@@ -88,6 +88,22 @@ internal class PvpRadarWindow : Window
 
     private DateTime _lastTargetingDiag = DateTime.MinValue;
 
+    /// <summary>判不出敵我的玩家用的中性灰(ABGR),刻意不給設定:「不知道」不該被調成像敵或友。</summary>
+    private const uint UnknownRelationColor = 0xFFA0A0A0;
+
+    private const int BattalionColumns = 15;
+
+    private bool _battalionTableTried;
+
+    private BattalionHostility? _battalionTable;
+
+    /// <summary>表為什麼不能用;null＝已載入且格式正確。</summary>
+    private string? _battalionTableProblem;
+
+    private uint _relationLogTerritory = uint.MaxValue;
+
+    private bool _relationLoggedThisTerritory;
+
     public PvpRadarWindow() : base("MMWPvpRadar")
     {
         Flags |= ImGuiWindowFlags.NoInputs | ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground
@@ -110,6 +126,15 @@ internal class PvpRadarWindow : Window
         {
             return false;
         }
+
+        // 換區在這裡記,不在 Draw:非 PvP 區不畫,連打兩場同一張圖時 Draw 看不到中間換過區。
+        var territory = (uint)ServiceManager.ClientState.TerritoryType;
+        if (territory != _relationLogTerritory)
+        {
+            _relationLogTerritory = territory;
+            _relationLoggedThisTerritory = false;
+        }
+
         if (!ServiceManager.ClientState.IsPvPExcludingDen && !config.PvpRadarOutsidePvp)
         {
             return false;
@@ -141,10 +166,14 @@ internal class PvpRadarWindow : Window
             return;
         }
 
-        // 紛爭前線是三方陣營戰:以遊戲自身的敵我判定欄位 CharacterData.Battalion
-        // (CS 註解:used for determining friend/enemy state)歸隊上色。
+        // 前線三方陣營:CharacterData.Battalion 落在自己那組(0..2／6..8／9..11)就歸隊上色;
+        // 歸不了隊時改查 Battalion 表,與敵對旗標取聯集(台服前線那個旗標對敵隊恆為 false)。
         var inPvp = ServiceManager.ClientState.IsPvPExcludingDen;
         var localBattalion = GetBattalion(local);
+        var battalionBase = inPvp ? PvpRadarTeams.BattalionBase(localBattalion) : null;
+        var table = GetBattalionTable();
+        var unknownCount = 0;
+        var unknownSample = -1;
         var localId = local.GameObjectId;
 
         // 連線的終點是自己,所以先確認自己投影得出來;投影不到就整層不畫。
@@ -224,16 +253,16 @@ internal class PvpRadarWindow : Window
             }
 
             var battalion = GetBattalion(pc);
-            bool friendly;
+            var relation = PvpRadarTeams.Relate(
+                localBattalion, battalion, battalionBase, table, pc.StatusFlags.HasFlag(StatusFlags.Hostile), out var team);
             uint color;
 
-            if (inPvp && localBattalion is >= 0 and <= 2 && battalion is >= 0 and <= 2)
+            if (team >= 0)
             {
                 // 三方陣營模式:自己那隊=友方色,其餘兩隊各自陣營色
-                friendly = battalion == localBattalion;
-                color = friendly
+                color = relation == RadarRelation.Friendly
                     ? config.PvpRadarFriendlyColor
-                    : battalion switch
+                    : team switch
                     {
                         0 => config.PvpRadarTeamMaelstromColor,
                         1 => config.PvpRadarTeamAdderColor,
@@ -242,13 +271,21 @@ internal class PvpRadarWindow : Window
             }
             else
             {
-                // 拿不到陣營資料(或非 PvP 區):退回敵對/友方二分
-                var hostile = pc.StatusFlags.HasFlag(StatusFlags.Hostile);
-                friendly = !hostile;
-                color = hostile ? config.PvpRadarEnemyColor : config.PvpRadarFriendlyColor;
+                color = relation switch
+                {
+                    RadarRelation.Hostile => config.PvpRadarEnemyColor,
+                    RadarRelation.Friendly => config.PvpRadarFriendlyColor,
+                    _ => UnknownRelationColor,
+                };
+                if (relation == RadarRelation.Unknown)
+                {
+                    unknownCount++;
+                    unknownSample = battalion;
+                }
             }
 
-            if (friendly && config.PvpRadarHideFriendly)
+            // 只藏確定是友方的;判不出的照畫,藏了可能就是藏掉敵人。
+            if (relation == RadarRelation.Friendly && config.PvpRadarHideFriendly)
             {
                 continue;
             }
@@ -302,7 +339,91 @@ internal class PvpRadarWindow : Window
         }
 
         LogTargetingDiagnostics(config, _cachedScanned, _cachedConfirmed, _cachedGaze, _cachedZeroHard);
+        LogUnknownRelations(localBattalion, unknownCount, unknownSample);
     }
+
+    /// <summary>每區一次:有玩家判不出敵我(畫成灰)時寫一行 Information,附自己的 Battalion 與表的狀態。</summary>
+    private void LogUnknownRelations(int localBattalion, int unknownCount, int sampleBattalion)
+    {
+        if (unknownCount == 0 || _relationLoggedThisTerritory)
+        {
+            return;
+        }
+
+        _relationLoggedThisTerritory = true;
+        ServiceManager.Log.Information(
+            "PvP 雷達:本區({Territory})有 {Count} 名玩家判不出敵我、畫成灰色;自己 Battalion {Self}、其中一人 {Other};Battalion 表:{Table}",
+            _relationLogTerritory,
+            unknownCount,
+            localBattalion,
+            sampleBattalion,
+            _battalionTableProblem ?? "已載入");
+    }
+
+    /// <summary>
+    /// 只讀一次;讀不到或格式不對回 null(只剩敵對旗標能判敵,其餘畫灰),原因記在 _battalionTableProblem 並寫一行 Information。
+    /// </summary>
+    private BattalionHostility? GetBattalionTable()
+    {
+        if (_battalionTableTried)
+        {
+            return _battalionTable;
+        }
+
+        _battalionTableTried = true;
+        try
+        {
+            var sheet = ServiceManager.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Battalion>();
+            var t = new BattalionHostility(BattalionColumns);
+            foreach (var row in sheet)
+            {
+                for (var c = 0; c < BattalionColumns; c++)
+                {
+                    t.Set((int)row.RowId, c, BattalionColumn(row, c));
+                }
+            }
+
+            if (!t.LooksLikeFrontline())
+            {
+                _battalionTableProblem = $"格式不是預期的三隊互相敵對({sheet.Count} 列),不使用";
+            }
+            else
+            {
+                _battalionTable = t;
+            }
+        }
+        catch (Exception ex)
+        {
+            _battalionTableProblem = $"讀取失敗:{ex.Message}";
+        }
+
+        if (_battalionTableProblem != null)
+        {
+            ServiceManager.Log.Information("PvP 雷達:Battalion 表{Problem};歸不了隊的玩家只看敵對旗標,其餘畫成灰色。", _battalionTableProblem);
+        }
+
+        return _battalionTable;
+    }
+
+    private static bool BattalionColumn(in Lumina.Excel.Sheets.Battalion r, int c) => c switch
+    {
+        0 => r.Unknown0,
+        1 => r.Unknown1,
+        2 => r.Unknown2,
+        3 => r.Unknown3,
+        4 => r.Unknown4,
+        5 => r.Unknown5,
+        6 => r.Unknown6,
+        7 => r.Unknown7,
+        8 => r.Unknown8,
+        9 => r.Unknown9,
+        10 => r.Unknown10,
+        11 => r.Unknown11,
+        12 => r.Unknown12,
+        13 => r.Unknown13,
+        14 => r.Unknown14,
+        _ => false,
+    };
 
     /// <summary>
     /// 從每個把我選定為目標的玩家畫一條線到自己。
@@ -451,7 +572,7 @@ internal class PvpRadarWindow : Window
 
     /// <summary>
     /// 讀取 CS CharacterData.Battalion(遊戲用來判定敵我/隊伍歸屬的欄位)。
-    /// 讀不到時回傳 -1,呼叫端退回敵對/友方二分。
+    /// 讀不到時回傳 -1(歸不了隊、表也查不到)。只在同一幀內讀位址、只回純量。
     /// </summary>
     private static unsafe int GetBattalion(Dalamud.Game.ClientState.Objects.Types.IGameObject obj)
     {

@@ -159,7 +159,7 @@
 		<value>Hide friendly players</value>
 	</data>
 	<data name="PvpRadarNotice" xml:space="preserve">
-		<value>Projects nearby players onto the screen. Intended for Frontline and other PvP areas.</value>
+		<value>Projects nearby players onto the screen. Intended for Frontline and other PvP areas. Players whose side cannot be determined are drawn grey.</value>
 	</data>
 	<data name="PvpRadarOnlyDot" xml:space="preserve">
 		<value>Only show dots (no player names)</value>
