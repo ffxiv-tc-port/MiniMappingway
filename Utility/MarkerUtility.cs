@@ -57,7 +57,9 @@ internal static class MarkerUtility
         }
         else
         {
-            if (personObj.Address != person.Value.Ptr
+            // 同一格換人時位址可能不變（角色記憶體是連續配置的），身分以 GameObjectId 為準、位址只當補強。
+            if (personObj.GameObjectId != person.Value.Id
+                || personObj.Address != person.Value.Ptr
                 || (byte)((Character*)personObj.Address)->GameObject.ObjectKind != (byte)ObjectKind.Player)
             {
                 ServiceManager.NaviMapManager.RemoveFromBag(person.Value.Id, person.Value.SourceName);

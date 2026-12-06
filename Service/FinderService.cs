@@ -79,8 +79,8 @@ public sealed class FinderService : IDisposable
                 continue;
             }
 
-            // 位址不符代表這個 slot 已經換人,原本記錄的位址不可再解參考。
-            if (current.Address != person.Ptr)
+            // GameObjectId 或位址不符代表這個 slot 已經換人（同一格重用時位址可能不變，所以兩個都比）。
+            if (current.GameObjectId != person.Id || current.Address != person.Ptr)
             {
                 ServiceManager.NaviMapManager.RemoveFromBag(person.Id, dict.Key);
                 continue;

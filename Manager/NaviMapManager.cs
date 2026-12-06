@@ -79,8 +79,10 @@ public unsafe class NaviMapManager : IDisposable
         }
         else
         {
-            var sourceData = new SourceData(colour);
+            // 與 Vec 版一致：新來源要進 SourceConfigs（設定視窗以它為準），優先度取下一個空位。
+            var sourceData = new SourceData(colour) { Priority = GetNextFreePriority() };
 
+            ServiceManager.Configuration.SourceConfigs.TryAdd(sourceName, sourceData);
             SourceDataDict.AddOrUpdate(sourceName, sourceData, (_, _) => sourceData);
             PersonDict.AddOrUpdate(sourceName, new ConcurrentDictionary<int, PersonDetails>(),
                 (_, _) => new ConcurrentDictionary<int, PersonDetails>());
@@ -164,14 +166,26 @@ public unsafe class NaviMapManager : IDisposable
         {
             Rotation = rotationNode->Rotation;
         }
+        else
+        {
+            ReportMissingNodeOnce(ref _rotationNodeMissingReported, "旋轉（_NaviMap 節點 8）");
+        }
 
         var zoomComponent = GetComponentOfNode(naviMap->GetNodeById(18));
-        if (zoomComponent != null && zoomComponent->UldManager.LoadedState == AtkLoadState.Loaded)
+        if (zoomComponent == null)
+        {
+            ReportMissingNodeOnce(ref _zoomNodeMissingReported, "縮放（_NaviMap 節點 18）");
+        }
+        else if (zoomComponent->UldManager.LoadedState == AtkLoadState.Loaded)
         {
             var zoomImageNode = zoomComponent->GetImageNodeById(6);
             if (zoomImageNode != null)
             {
                 Zoom = zoomImageNode->ScaleX;
+            }
+            else
+            {
+                ReportMissingNodeOnce(ref _zoomNodeMissingReported, "縮放（節點 18 的子影像 6）");
             }
         }
 
@@ -181,6 +195,20 @@ public unsafe class NaviMapManager : IDisposable
         Visible = naviMap->IsVisible && naviMap->VisibilityFlags == 0;
 
         return true;
+    }
+
+    private bool _rotationNodeMissingReported;
+    private bool _zoomNodeMissingReported;
+
+    // 節點編號寫死；讀不到時值保留上一次（初值 0），只靠這一行看得出來。每場每種只記一次（每幀路徑）。
+    private static void ReportMissingNodeOnce(ref bool reported, string what)
+    {
+        if (reported)
+        {
+            return;
+        }
+        reported = true;
+        ServiceManager.Log.Information($"[MiniMappingway] 小地圖的{what}讀不到，沿用上一次的值（可能是遊戲改版、節點編號變了）。");
     }
 
     /// <summary>

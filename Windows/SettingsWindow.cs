@@ -164,7 +164,9 @@ public class SettingsWindow : Window
                 if (ImGui.IsItemDeactivatedAfterEdit()) shouldSave = true;
 
                 ServiceManager.NaviMapManager.SourceDataDict.AddOrUpdate(source.Key, sourceDataLocal, (_, _) => sourceDataLocal);
-                if (sourceDataLocal != ServiceManager.Configuration.SourceConfigs[source.Key])
+                // 繪製路徑不用索引器：SourceConfigs 缺這個鍵時當成「不同」，下面照常寫入。
+                if (!ServiceManager.Configuration.SourceConfigs.TryGetValue(source.Key, out var savedSource)
+                    || sourceDataLocal != savedSource)
                 {
                     if (!isPriorityError)
                     {
