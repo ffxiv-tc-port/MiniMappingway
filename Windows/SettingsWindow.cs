@@ -26,6 +26,21 @@ public class SettingsWindow : Window
 
     }
 
+    // 尺寸以字級為準；Window 的 Size／SizeConstraints 會被框架再乘 GlobalScale，所以先除掉。建構子沒有 ImGui context，只能在這裡算。
+    public override void PreDraw()
+    {
+        base.PreDraw();
+        var scale = ImGui.GetFontSize() / 16f / ImGuiHelpers.GlobalScale;
+        Size = new Vector2(450, 405) * scale;
+        SizeConstraints = new WindowSizeConstraints
+        {
+            MinimumSize = new Vector2(450, 405) * scale,
+            MaximumSize = new Vector2(1000, 1000) * scale
+        };
+    }
+
+    private static float FontScale => ImGui.GetFontSize() / 16f;
+
     public override void Draw()
     {
         // can't ref a property, so use a local copy
@@ -52,7 +67,7 @@ public class SettingsWindow : Window
             // (mouse released / edit deactivated) — otherwise dragging a slider or color
             // picker writes the config to disk every single frame.
             var shouldSave = false;
-            if (ImGui.BeginListBox($"##list{source.Key}", new Vector2(-1, 210 * ImGuiHelpers.GlobalScale)))
+            if (ImGui.BeginListBox($"##list{source.Key}", new Vector2(-1, 210 * FontScale)))
             {
                 ImGui.Text(source.Key);
 
@@ -63,7 +78,7 @@ public class SettingsWindow : Window
                 }
                 if (ImGui.IsItemDeactivatedAfterEdit()) shouldSave = true;
 
-                ImGui.SameLine(90);
+                ImGui.SameLine(90 * FontScale);
 
                 var tempPriority = sourceDataLocal.Priority;
                 var isPriorityError = false;
@@ -76,7 +91,7 @@ public class SettingsWindow : Window
                 else
                 {
 
-                    ImGui.PushItemWidth(100);
+                    ImGui.PushItemWidth(100 * FontScale);
 
                     if (ImGui.InputInt("##priority", ref tempPriority, 1))
                     {

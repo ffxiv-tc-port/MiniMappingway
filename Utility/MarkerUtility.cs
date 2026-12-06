@@ -1,5 +1,6 @@
 ﻿using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility;
 using MiniMappingway.Manager;
 using MiniMappingway.Model;
 using System;
@@ -198,7 +199,8 @@ internal static class MarkerUtility
         MapSize = new Vector2(NaviMapSize * ServiceManager.NaviMapManager.NaviScale, NaviMapSize * ServiceManager.NaviMapManager.NaviScale);
         _minimapRadius = MapSize.X * 0.315f;
         MapPos = new Vector2(ServiceManager.NaviMapManager.X, ServiceManager.NaviMapManager.Y);
-        ServiceManager.WindowManager.NaviMapWindow.Size = MapSize;
+        // MapSize 是遊戲畫面的像素幾何；Window.Size 會被框架再乘 GlobalScale，先除掉。
+        ServiceManager.WindowManager.NaviMapWindow.Size = MapSize / ImGuiHelpers.GlobalScale;
         ServiceManager.WindowManager.NaviMapWindow.Position = MapPos;
 
         unsafe

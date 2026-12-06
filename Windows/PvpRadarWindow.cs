@@ -1,6 +1,7 @@
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game.ClientState.Objects.SubKinds;
+using Dalamud.Interface.Utility;
 using Dalamud.Interface.Windowing;
 using FFXIVClientStructs.FFXIV.Client.Game.Control;
 using MiniMappingway.Manager;
@@ -151,8 +152,9 @@ internal class PvpRadarWindow : Window
     {
         base.PreDraw();
         var viewport = ImGui.GetMainViewport();
-        Position = viewport.Pos;
-        Size = viewport.Size;
+        // ForceMainWindow 會自己加主 viewport 位移、Size 會被框架再乘 GlobalScale ⇒ 這裡給相對位置與未縮放尺寸。
+        Position = Vector2.Zero;
+        Size = viewport.Size / ImGuiHelpers.GlobalScale;
     }
 
     public override void Draw()
