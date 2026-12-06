@@ -65,7 +65,8 @@ public class Configuration : IPluginConfiguration
 
     public void Initialize()
     {
-
+        // 設定檔裡寫成 null 時 Newtonsoft 照樣賦值；之後每個 TryGetValue 都會 NRE。
+        SourceConfigs ??= [];
     }
 
     public void Save()

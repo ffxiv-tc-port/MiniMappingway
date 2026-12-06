@@ -37,7 +37,6 @@ public sealed class Plugin : IDalamudPlugin
         ServiceManager.NaviMapManager = new NaviMapManager();
         ServiceManager.PluginUi = new PluginUi();
         ServiceManager.WindowManager = new WindowManager();
-        ServiceManager.ApiController = new ApiController();
 
         #endregion
 
@@ -62,8 +61,12 @@ public sealed class Plugin : IDalamudPlugin
         ServiceManager.DalamudPluginInterface.UiBuilder.OpenConfigUi += DrawConfigUi;
 
         ServiceManager.ClientState.TerritoryChanged += TerritoryChanged;
+        ServiceManager.ClientState.MapIdChanged += MapIdChanged;
 
         #endregion
+
+        // IPC 一定最後註冊：之前任何一步擲例外，別的插件都不會看到一個半初始化的端點。
+        ServiceManager.ApiController = new ApiController();
     }
 
     private static void ConfigureLanguage(string langCode)
@@ -94,6 +97,7 @@ public sealed class Plugin : IDalamudPlugin
         ServiceManager.DalamudPluginInterface.UiBuilder.Draw -= ServiceManager.WindowSystem.Draw;
         ServiceManager.DalamudPluginInterface.UiBuilder.OpenConfigUi -= DrawConfigUi;
         ServiceManager.ClientState.TerritoryChanged -= TerritoryChanged;
+        ServiceManager.ClientState.MapIdChanged -= MapIdChanged;
         ServiceManager.Dispose();
 
     }
@@ -105,6 +109,15 @@ public sealed class Plugin : IDalamudPlugin
         foreach (var dict in ServiceManager.NaviMapManager.PersonDict)
         {
             ServiceManager.NaviMapManager.ClearPersonBag(dict.Key);
+        }
+    }
+
+    // 區域表 Map＝0 的區域（住宅室內等）與區域內換圖，TerritoryChanged 當下讀不到新圖；以 MapIdChanged 補算比例。
+    private void MapIdChanged(uint mapId)
+    {
+        if (mapId != 0)
+        {
+            ServiceManager.NaviMapManager.UpdateMapScale(mapId);
         }
     }
 

@@ -35,9 +35,10 @@ public class ServiceManager
 
     public static void Dispose()
     {
+        // 與建構順序相反：IPC 最後註冊、最先撤。
+        ApiController.Dispose();
         FinderService.Dispose();
         NaviMapManager.Dispose();
         WindowManager.Dispose();
-        ApiController.Dispose();
     }
 }

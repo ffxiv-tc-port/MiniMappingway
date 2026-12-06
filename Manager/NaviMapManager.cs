@@ -63,8 +63,9 @@ public unsafe class NaviMapManager : IDisposable
         ServiceManager.GameInteropProvider.InitializeFromAttributes(this);
 
         _maps = ServiceManager.DataManager.GetExcelSheet<Map>();
-        UpdateNaviMap();
-        UpdateMap();
+        // 建構子不在框架執行緒（manifest 沒設 LoadSync）⇒ 不碰原生 UI／Agent；
+        // 小地圖節點由 RunChecks 每幀讀，比例先用 Dalamud 在框架執行緒維護的 MapId（0＝還不知道，跳過）。
+        UpdateMapScale(ServiceManager.ClientState.MapId);
     }
 
     public bool AddOrUpdateSource(string sourceName, uint colour)
@@ -234,23 +235,29 @@ public unsafe class NaviMapManager : IDisposable
                          || (fadeMiddle != null && fadeMiddle->IsVisible);
     }
 
+    /// <summary>只在框架執行緒呼叫（讀 AgentMap）。</summary>
     public void UpdateMap()
     {
-        if (_maps != null)
+        var mapId = GetMapId();
+        // GetMapId() 取不到 AgentMap 時回 0。Map 第 0 列是佔位列,拿它算出來的
+        // ZoneScale／Offset 會是錯的且完全靜默 —— 寧可保留上一次的值,MapIdChanged 會再更新一次。
+        if (mapId == 0)
+        {
+            ServiceManager.Log.Debug(
+                "[MiniMappingway] AgentMap 尚未就緒,這次不更新地圖比例與位移。");
+            return;
+        }
+
+        UpdateMapScale(mapId);
+    }
+
+    /// <summary>依 Map 表重算比例與位移；0 一律跳過（佔位列）。純受管理，不碰原生。</summary>
+    public void UpdateMapScale(uint mapId)
+    {
+        if (_maps != null && mapId != 0)
         {
             try
             {
-                var mapId = GetMapId();
-                // GetMapId() 取不到 AgentMap 時回 0。Map 第 0 列是佔位列,拿它算出來的
-                // ZoneScale／Offset 會是錯的且完全靜默 —— 寧可保留上一次的值,下一次
-                // TerritoryChanged 會再更新一次。
-                if (mapId == 0)
-                {
-                    ServiceManager.Log.Debug(
-                        "[MiniMappingway] AgentMap 尚未就緒,這次不更新地圖比例與位移。");
-                    return;
-                }
-
                 var map = _maps.GetRow(mapId);
 
                 if (map.SizeFactor != 0)
@@ -278,8 +285,6 @@ public unsafe class NaviMapManager : IDisposable
     /// 🔴 <c>AgentMap.Instance()</c> 有兩種失效模式:鏈上任一層回 null 就回 null(登入前、切場景、登出後都是常態),
     /// 特徵碼失配時則擲 <c>InvalidOperationException</c>——只擋一種等於假防護。
     /// 裸解參考 null 原生指標是 AccessViolationException,<c>try/catch</c> 攔不到 ⇒ 只能事前判空。
-    /// ⚠️ 這條路徑其中一個呼叫端是 <c>NaviMapManager</c> 的建構子,也就是外掛載入的當下 ——
-    /// 在標題畫面載入外掛時 AgentMap 必定還不存在,那是最容易踩到的情境。
     /// </remarks>
     private uint GetMapId()
     {
