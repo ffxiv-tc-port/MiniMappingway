@@ -27,7 +27,6 @@ public class ServiceManager
     //Custom managers
     public static NaviMapManager NaviMapManager { get; set; } = null!;
     public static Configuration Configuration { get; set; } = null!;
-    public static PluginUi PluginUi { get; set; } = null!;
     public static WindowManager WindowManager { get; set; } = null!;
 
     //Api Controller 

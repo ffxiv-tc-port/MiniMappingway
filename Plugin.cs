@@ -35,7 +35,6 @@ public sealed class Plugin : IDalamudPlugin
         #region Initialise Managers
 
         ServiceManager.NaviMapManager = new NaviMapManager();
-        ServiceManager.PluginUi = new PluginUi();
         ServiceManager.WindowManager = new WindowManager();
 
         #endregion
