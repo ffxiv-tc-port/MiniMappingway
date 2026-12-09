@@ -5,6 +5,7 @@ using MiniMappingway.Manager;
 using MiniMappingway.Model;
 using MiniMappingway.Properties;
 using MiniMappingway.Service;
+using TcUiKit;
 using System.Linq;
 using System.Numerics;
 
@@ -51,9 +52,6 @@ public class SettingsWindow : Window
             ServiceManager.Configuration.Save();
         }
 
-        ImGui.TextColored(new Vector4(255, 0, 0, 255), Resources.FcTagComparisonNotice);
-        ImGui.TextColored(new Vector4(255, 0, 0, 255), Resources.FcTagCommonNotice);
-
         DrawPvpRadarSettings();
 
         ImGui.Text(Resources.MarkerSettingsHeader);
@@ -70,6 +68,12 @@ public class SettingsWindow : Window
             if (ImGui.BeginListBox($"##list{source.Key}", new Vector2(-1, 210 * FontScale)))
             {
                 ImGui.Text(source.Key);
+                if (source.Key == FinderService.FcMembersKey && TcUi.InfoMarker())
+                {
+                    using var tip = TcUi.BeginTooltip();
+                    ImGui.TextUnformatted(Resources.FcTagComparisonNotice);
+                    ImGui.TextUnformatted(Resources.FcTagCommonNotice);
+                }
 
                 var enabledLocal = sourceDataLocal.Enabled;
                 if (ImGui.Checkbox(Resources.Enabled, ref enabledLocal))
@@ -201,8 +205,8 @@ public class SettingsWindow : Window
             config.PvpRadarEnabled = radarEnabled;
             config.Save();
         }
-
-        ImGui.TextColored(new Vector4(0.7f, 0.7f, 0.7f, 1), Resources.PvpRadarNotice);
+        if (TcUi.InfoMarker())
+            TcUi.Tooltip(Resources.PvpRadarNotice);
 
         var outsidePvp = config.PvpRadarOutsidePvp;
         if (ImGui.Checkbox(Resources.PvpRadarOutsidePvp, ref outsidePvp))
@@ -256,8 +260,6 @@ public class SettingsWindow : Window
         }
 
         // 紛爭前線三方陣營色(標籤走 Lumina GrandCompany sheet,台服自動顯示繁中)
-        ImGui.TextColored(new Vector4(0.7f, 0.7f, 0.7f, 1), Resources.PvpRadarTeamColorsNote);
-
         var teamMael = ImGui.ColorConvertU32ToFloat4(config.PvpRadarTeamMaelstromColor);
         if (ImGui.ColorEdit4($"{GetGrandCompanyName(1)}##teamMael", ref teamMael, ImGuiColorEditFlags.NoAlpha))
         {
@@ -267,6 +269,8 @@ public class SettingsWindow : Window
         {
             config.Save();
         }
+        if (TcUi.InfoMarker())
+            TcUi.Tooltip(Resources.PvpRadarTeamColorsNote);
 
         var teamAdder = ImGui.ColorConvertU32ToFloat4(config.PvpRadarTeamAdderColor);
         if (ImGui.ColorEdit4($"{GetGrandCompanyName(2)}##teamAdder", ref teamAdder, ImGuiColorEditFlags.NoAlpha))
@@ -306,9 +310,9 @@ public class SettingsWindow : Window
             config.PvpRadarShowTargetingMeLines = showTargetingLines;
             config.Save();
         }
-
-        // 這段講的是「這個顯示看不到什麼」,屬於隨時要看得見的限制,不藏進 tooltip。
-        ImGui.TextColored(new Vector4(0.7f, 0.7f, 0.7f, 1), Resources.PvpRadarTargetingMeNotice);
+        // 「人數是下限」已由雷達上人數的「+」標在畫面上；這裡只收「為什麼」。
+        if (TcUi.InfoMarker())
+            TcUi.Tooltip(Resources.PvpRadarTargetingMeNotice);
 
         var includeGaze = config.PvpRadarTargetingMeIncludeGaze;
         if (ImGui.Checkbox(Resources.PvpRadarTargetingMeIncludeGaze, ref includeGaze))
