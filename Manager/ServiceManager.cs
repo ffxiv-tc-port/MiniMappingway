@@ -27,7 +27,6 @@ public class ServiceManager
     //Custom managers
     public static NaviMapManager NaviMapManager { get; set; } = null!;
     public static Configuration Configuration { get; set; } = null!;
-    public static PluginUi PluginUi { get; set; } = null!;
     public static WindowManager WindowManager { get; set; } = null!;
 
     //Api Controller 
@@ -35,9 +34,10 @@ public class ServiceManager
 
     public static void Dispose()
     {
+        // 與建構順序相反：IPC 最後註冊、最先撤。
+        ApiController.Dispose();
         FinderService.Dispose();
         NaviMapManager.Dispose();
         WindowManager.Dispose();
-        ApiController.Dispose();
     }
 }
