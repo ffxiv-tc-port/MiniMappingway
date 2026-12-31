@@ -50,12 +50,13 @@ internal class PvpRadarWindow : Window
     /// </summary>
     private readonly struct RadarEntry
     {
-        public RadarEntry(Vector2 screenPos, uint color, string? name, TargetingMe targeting)
+        public RadarEntry(Vector2 screenPos, uint color, string? name, TargetingMe targeting, byte threat)
         {
             ScreenPos = screenPos;
             Color = color;
             Name = name;
             Targeting = targeting;
+            Threat = threat;
         }
 
         public Vector2 ScreenPos { get; }
@@ -65,6 +66,9 @@ internal class PvpRadarWindow : Window
         public string? Name { get; }
 
         public TargetingMe Targeting { get; }
+
+        /// <summary>威脅外框圈數;0＝不畫(沒開、不是敵人或不知道)。</summary>
+        public byte Threat { get; }
     }
 
     private readonly List<RadarEntry> _entries = new(64);
@@ -105,6 +109,11 @@ internal class PvpRadarWindow : Window
 
     private bool _relationLoggedThisTerritory;
 
+    /// <summary>威脅外框的資料來源;設定視窗也讀它顯示狀態。</summary>
+    internal readonly PvpThreatClient Threat = new();
+
+    private bool _threatUsedThisTerritory;
+
     public PvpRadarWindow() : base("MMWPvpRadar")
     {
         Flags |= ImGuiWindowFlags.NoInputs | ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoBackground
@@ -132,6 +141,7 @@ internal class PvpRadarWindow : Window
         var territory = (uint)ServiceManager.ClientState.TerritoryType;
         if (territory != _relationLogTerritory)
         {
+            LogThreatSummary();
             _relationLogTerritory = territory;
             _relationLoggedThisTerritory = false;
         }
@@ -177,6 +187,12 @@ internal class PvpRadarWindow : Window
         var unknownCount = 0;
         var unknownSample = -1;
         var localId = local.GameObjectId;
+        var threatOn = inPvp && config.PvpRadarThreatRings;
+        if (threatOn)
+        {
+            Threat.Poll();
+            _threatUsedThisTerritory = true;
+        }
 
         // 連線的終點是自己,所以先確認自己投影得出來;投影不到就整層不畫。
         var localScreenPos = Vector2.Zero;
@@ -292,6 +308,13 @@ internal class PvpRadarWindow : Window
                 continue;
             }
 
+            // 投影前查:身後的敵人也算進本場計數。
+            byte threat = 0;
+            if (threatOn && Threat.Ready && PvpRadarTeams.IsThreatEnemy(localBattalion, battalion, battalionBase, table))
+            {
+                threat = Threat.LevelOf(pc);
+            }
+
             // WorldToScreen 已含主 viewport 位移,回傳即為全域 ImGui 座標
             if (!ServiceManager.GameGui.WorldToScreen(pc.Position, out var screenPos))
             {
@@ -308,7 +331,7 @@ internal class PvpRadarWindow : Window
                 }
             }
 
-            _entries.Add(new RadarEntry(screenPos, color, name, targeting));
+            _entries.Add(new RadarEntry(screenPos, color, name, targeting, threat));
         }
 
         // 先畫連線再畫標點:連線是背景資訊,不應該蓋住判定點。
@@ -321,6 +344,10 @@ internal class PvpRadarWindow : Window
         {
             drawList.AddCircleFilled(entry.ScreenPos, config.PvpRadarDotRadius, entry.Color);
             drawList.AddCircle(entry.ScreenPos, config.PvpRadarDotRadius, 0xFF000000, 0, 1.5f);
+            if (entry.Threat > 0)
+            {
+                DrawThreatRings(drawList, entry.ScreenPos, config.PvpRadarDotRadius, entry.Threat, entry.Color);
+            }
 
             if (entry.Name != null)
             {
@@ -342,6 +369,44 @@ internal class PvpRadarWindow : Window
 
         LogTargetingDiagnostics(config, _cachedScanned, _cachedConfirmed, _cachedGaze, _cachedZeroHard);
         LogUnknownRelations(localBattalion, unknownCount, unknownSample);
+    }
+
+    /// <summary>點外的同心圈;每圈先畫黑色外框再畫點的顏色細線,不填色(與 TCToolbox 前線目標面板同一畫法)。</summary>
+    private static void DrawThreatRings(ImDrawListPtr drawList, Vector2 center, float dotRadius, byte level, uint color)
+    {
+        var scale = ImGui.GetFontSize() / 16f;
+        var gap = 2.5f * scale;
+        var thin = 1.2f * scale;
+        for (var i = 1; i <= level && i <= PvpThreatClient.MaxLevel; i++)
+        {
+            var r = dotRadius + 1f + (gap * i);
+            drawList.AddCircle(center, r, 0xFF000000, 0, thin + (1.5f * scale));
+            drawList.AddCircle(center, r, color, 0, thin);
+        }
+    }
+
+    /// <summary>離開開過威脅外框的區域時寫一行 Information:本場查過的敵人各幾圈、TCToolbox 端狀態。名字不寫。</summary>
+    private void LogThreatSummary()
+    {
+        if (!_threatUsedThisTerritory)
+        {
+            return;
+        }
+
+        _threatUsedThisTerritory = false;
+        var c = Threat.CountLevels();
+        ServiceManager.Log.Information(
+            "PvP 雷達威脅外框:上一區({Territory})查過 {Enemies} 名敵人,3 圈 {L3}・2 圈 {L2}・1 圈 {L1}・無 {L0};TCToolbox {State}、近 90 天 {Matches} 場{Error}",
+            _relationLogTerritory,
+            c[0] + c[1] + c[2] + c[3],
+            c[3],
+            c[2],
+            c[1],
+            c[0],
+            Threat.Status,
+            Threat.Matches,
+            Threat.LastError is { } e ? $"、最近一次端點失敗 {e}" : string.Empty);
+        Threat.ResetMatch();
     }
 
     /// <summary>每區一次:有玩家判不出敵我(畫成灰)時寫一行 Information,附自己的 Battalion 與表的狀態。</summary>

@@ -132,4 +132,26 @@
 	<data name="PvpRadarTeamColorsNote" xml:space="preserve">
 		<value>紛爭前線三方陣營顏色（依 Battalion 歸隊；自己那隊使用友方顏色）：</value>
 	</data>
+	<data name="PvpRadarThreatRings" xml:space="preserve">
+		<value>威脅外框（需要 TC Toolbox）</value>
+	</data>
+	<data name="PvpRadarThreatRingsNotice" xml:space="preserve">
+		<value>在敵方玩家的點外多畫 1～3 圈：圈越多，表示這個人在 TC Toolbox「前線戰績」存下的近 90 天紀錄裡，越常排進該場傷害、擊倒或協助的前 8 名（與 TC Toolbox 前線目標面板的威脅外框同一套規則）。
+同一人以名字＋伺服器認；只用本機紀錄、不上傳。只在 PvP 區畫；TC Toolbox 沒載入時不畫。</value>
+	</data>
+	<data name="PvpRadarThreatMatches" xml:space="preserve">
+		<value>近 90 天 {0} 場</value>
+	</data>
+	<data name="PvpRadarThreatNoTc" xml:space="preserve">
+		<value>TC Toolbox 沒有載入，不畫威脅外框。</value>
+	</data>
+	<data name="PvpRadarThreatNoRecords" xml:space="preserve">
+		<value>TC Toolbox 近 90 天沒有前線紀錄（要開它的「前線戰績」模組打過才有），不畫外框。</value>
+	</data>
+	<data name="PvpRadarThreatLoading" xml:space="preserve">
+		<value>正在向 TC Toolbox 詢問；它第一次被問時才讀前線紀錄。</value>
+	</data>
+	<data name="PvpRadarThreatError" xml:space="preserve">
+		<value>TC Toolbox 沒有回應（{0}），可能是還沒有這個功能的舊版；不畫外框。</value>
+	</data>
 </root>

@@ -289,9 +289,52 @@ public class SettingsWindow : Window
 
         ImGui.Separator();
 
+        DrawThreatRingSettings(config);
+
+        ImGui.Separator();
+
         DrawTargetingMeSettings(config);
 
         ImGui.Separator();
+    }
+
+    /// <summary>威脅外框的開關＋TCToolbox 端狀態(不知道就畫「?」,原因放 tooltip)。</summary>
+    private static void DrawThreatRingSettings(Configuration config)
+    {
+        var threatRings = config.PvpRadarThreatRings;
+        if (ImGui.Checkbox(Resources.PvpRadarThreatRings, ref threatRings))
+        {
+            config.PvpRadarThreatRings = threatRings;
+            config.Save();
+        }
+        if (TcUi.InfoMarker())
+            TcUi.Tooltip(Resources.PvpRadarThreatRingsNotice);
+
+        if (!config.PvpRadarThreatRings)
+        {
+            return;
+        }
+
+        var client = ServiceManager.WindowManager.PvpRadarWindow.Threat;
+        client.Poll();
+        ImGui.SameLine();
+        if (client.Ready)
+        {
+            ImGui.TextDisabled(string.Format(Resources.PvpRadarThreatMatches, client.Matches));
+            return;
+        }
+
+        ImGui.TextDisabled("?");
+        if (TcUi.Hovered())
+        {
+            TcUi.Tooltip(client.Status switch
+            {
+                PvpThreatClient.State.NoTcToolbox => Resources.PvpRadarThreatNoTc,
+                PvpThreatClient.State.Ready => Resources.PvpRadarThreatNoRecords,
+                PvpThreatClient.State.Error => string.Format(Resources.PvpRadarThreatError, client.LastError),
+                _ => Resources.PvpRadarThreatLoading,
+            });
+        }
     }
 
     /// <summary>

@@ -107,6 +107,14 @@ internal static class PvpRadarTeams
         return Classify(table?.Hostile(self, other), hostileFlag);
     }
 
+    /// <summary>威脅外框用的敵人判定（與 TCToolbox 前線目標面板 IsEnemyDot 同源）：兩邊都歸得了隊就比隊，否則只認 Battalion 表判敵對、不看敵對旗標。</summary>
+    public static bool IsThreatEnemy(int self, int other, int? battalionBase, BattalionHostility? table)
+    {
+        var selfTeam = TeamOf(self, battalionBase);
+        var team = TeamOf(other, battalionBase);
+        return selfTeam >= 0 && team >= 0 ? team != selfTeam : table?.Hostile(self, other) == true;
+    }
+
     /// <summary>判不出三隊歸屬時的敵我：表判敵對或旗標亮＝敵；表判友好＝友；其餘不知道。</summary>
     public static RadarRelation Classify(bool? tableHostile, bool hostileFlag)
     {

@@ -214,6 +214,69 @@ namespace MiniMappingway.Properties {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Threat rings (needs TC Toolbox).
+        /// </summary>
+        internal static string PvpRadarThreatRings {
+            get {
+                return ResourceManager.GetString("PvpRadarThreatRings", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Draws 1-3 extra rings around enemy players: the more rings, the more often that player ranked in the top 8 for damage, KOs or assists in the last 90 days of Frontline records saved by TC Toolbox (same rule as TC Toolbox's Frontline objective panel). Players are matched by name and home world; only your local records are used, nothing is uploaded. Drawn only in PvP areas; nothing is drawn when TC Toolbox is not loaded..
+        /// </summary>
+        internal static string PvpRadarThreatRingsNotice {
+            get {
+                return ResourceManager.GetString("PvpRadarThreatRingsNotice", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to {0} matches (last 90 days).
+        /// </summary>
+        internal static string PvpRadarThreatMatches {
+            get {
+                return ResourceManager.GetString("PvpRadarThreatMatches", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to TC Toolbox is not loaded, so no threat rings are drawn..
+        /// </summary>
+        internal static string PvpRadarThreatNoTc {
+            get {
+                return ResourceManager.GetString("PvpRadarThreatNoTc", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to TC Toolbox has no Frontline records from the last 90 days (turn on its Frontline records module), so no rings are drawn..
+        /// </summary>
+        internal static string PvpRadarThreatNoRecords {
+            get {
+                return ResourceManager.GetString("PvpRadarThreatNoRecords", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Asking TC Toolbox; it reads its Frontline records the first time it is asked..
+        /// </summary>
+        internal static string PvpRadarThreatLoading {
+            get {
+                return ResourceManager.GetString("PvpRadarThreatLoading", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to TC Toolbox did not answer ({0}); it may be an older version without this feature. No rings are drawn..
+        /// </summary>
+        internal static string PvpRadarThreatError {
+            get {
+                return ResourceManager.GetString("PvpRadarThreatError", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Hide friendly players.
         /// </summary>
         internal static string PvpRadarHideFriendly {

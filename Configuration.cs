@@ -46,6 +46,9 @@ public class Configuration : IPluginConfiguration
 
     public uint PvpRadarTeamFlamesColor { get; set; } = 0xFF1E8CF0;
 
+    // 威脅外框:敵方玩家點外依 TCToolbox 前線戰績的威脅等級多畫 1～3 圈(資料來自 TCToolbox IPC)。
+    public bool PvpRadarThreatRings { get; set; } = false;
+
     // --- 「把我選定為目標」的連線層(疊在上面的 PvP 玩家雷達之上) ---
     // 預設關,開啟後從每個把我選定為目標的玩家畫一條線到自己。
     public bool PvpRadarShowTargetingMeLines { get; set; } = false;
